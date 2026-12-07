@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import Feed from './components/Feed'
+import Favorites from './components/Favorites'
 import { useLikes } from './hooks/useLikes'
+import {HeartIcon} from '@heroicons/react/16/solid'
 
 const LANGS = {
   it: '🇮🇹 Italiano',
@@ -23,7 +25,8 @@ function readLang() {
 
 export default function App() {
   const [lang, setLang] = useState(readLang)
-  const { isLiked, toggleLike } = useLikes()
+  const [panelOpen, setPanelOpen] = useState(false)
+  const { likes, isLiked, toggleLike, removeLike } = useLikes()
 
   const changeLang = (e) => {
     const next = e.target.value
@@ -37,8 +40,16 @@ export default function App() {
 
   return (
     <>
-      {/* key={lang}: cambiando lingua il Feed riparte da zero */}
       <Feed key={lang} lang={lang} isLiked={isLiked} toggleLike={toggleLike} />
+
+      <button
+        onClick={() => setPanelOpen(true)}
+        aria-label="Apri i preferiti"
+        className="fixed left-3 top-3 z-20 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-sm text-white backdrop-blur"
+      >
+        <HeartIcon className="h-5 w-5 shrink-0 text-red-500" />
+        <span>{likes.length}</span>
+      </button>
 
       <select
         value={lang}
@@ -52,6 +63,13 @@ export default function App() {
           </option>
         ))}
       </select>
+
+      <Favorites
+        open={panelOpen}
+        onClose={() => setPanelOpen(false)}
+        likes={likes}
+        onRemove={removeLike}
+      />
     </>
   )
 }

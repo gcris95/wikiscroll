@@ -36,11 +36,16 @@ export function useLikes() {
             {
               key,
               title: article.title,
+              description: article.description,
+              thumb: article.thumbnail?.source,
               url: article.content_urls?.desktop?.page,
             },
           ]
     )
   }
 
-  return { likes, isLiked, toggleLike }
+  const removeLike = (key) =>
+    setLikes((prev) => prev.filter((l) => l.key !== key))
+
+  return { likes, isLiked, toggleLike, removeLike }
 }
