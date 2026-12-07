@@ -45,7 +45,7 @@ export default function App() {
       <button
         onClick={() => setPanelOpen(true)}
         aria-label="Apri i preferiti"
-        className="fixed left-3 top-3 z-20 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-sm text-white backdrop-blur"
+        className="fixed left-3 top-3 z-20 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-sm text-white backdrop-blur cursor-pointer"
       >
         <HeartIcon className="h-5 w-5 shrink-0 text-red-500" />
         <span>{likes.length}</span>

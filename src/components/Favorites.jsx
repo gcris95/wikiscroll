@@ -33,7 +33,7 @@ export default function Favorites({ open, onClose, likes, onRemove }) {
           <button
             onClick={onClose}
             aria-label="Chiudi"
-            className="flex h-9 w-15 items-center justify-center rounded-full hover:bg-white/10"
+            className="flex h-9 w-15 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer"
           >
             Close
           </button>
@@ -76,7 +76,7 @@ export default function Favorites({ open, onClose, likes, onRemove }) {
                 <button
                   onClick={() => onRemove(item.key)}
                   aria-label={`Rimuovi ${item.title}`}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-white/10 cursor-pointer"
                 >
                   <XMarkIcon className="h-5 w-5" />
                 </button>
