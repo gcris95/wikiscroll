@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ArticleCard from './ArticleCard'
 import { fetchRandomArticles, fetchTrending } from '../api/wikipedia'
-import { HeartIcon, ShareIcon} from '@heroicons/react/16/solid'
+import { HandThumbUpIcon, HandThumbDownIcon, BookmarkIcon, ShareIcon} from '@heroicons/react/24/outline'
+import { HandThumbUpIcon as LikeSolid, HandThumbDownIcon as DislikeSolid, BookmarkIcon as MarkSolid} from '@heroicons/react/24/solid' 
 
 const btn =
   'flex h-12 w-12 items-center justify-center rounded-full text-2xl transition active:scale-90 ' +
-  'bg-black/40 text-white backdrop-blur md:bg-white/10 md:hover:bg-white/20 cursor-pointer'
+  'bg-black/30 text-white backdrop-blur md:bg-white/10 md:hover:bg-white/20 cursor-pointer'
 
-export default function Feed({ lang, mode = 'foryou', topicQuery, isLiked, toggleLike }) {
+export default function Feed({ lang, mode = 'foryou', topicQuery, likedTitles = [], isLiked, toggleLike }) {
   const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -16,6 +17,11 @@ export default function Feed({ lang, mode = 'foryou', topicQuery, isLiked, toggl
   const rootRef = useRef(null)
   const sentinelRef = useRef(null)
   const doneRef = useRef(false)
+  const likedRef = useRef(likedTitles)
+
+  useEffect(() => {
+    likedRef.current = likedTitles
+  })
 
   const loadMore = useCallback(async () => {
     if (loadingRef.current || doneRef.current) return
@@ -25,9 +31,8 @@ export default function Feed({ lang, mode = 'foryou', topicQuery, isLiked, toggl
     const fresh =
       mode === 'trending'
         ? await fetchTrending(lang)
-        : await fetchRandomArticles(5, lang, topicQuery)
+        : await fetchRandomArticles(5, lang, topicQuery, likedRef.current)
 
-    // La classifica è una lista finita: dopo il primo caricamento riuscito basta
     if (mode === 'trending' && fresh.length > 0) doneRef.current = true
 
     setArticles((prev) => {
@@ -89,7 +94,6 @@ export default function Feed({ lang, mode = 'foryou', topicQuery, isLiked, toggl
 
   return (
     <>
-      <div className="flex h-dvh items-center justify-center bg-neutral-950">
         <div className="relative h-dvh w-full md:h-[92dvh] md:w-auto md:aspect-9/16">
           <main
             ref={rootRef}
@@ -109,21 +113,27 @@ export default function Feed({ lang, mode = 'foryou', topicQuery, isLiked, toggl
           </main>
 
           {active && (
-            <div className="absolute bottom-10 right-3 z-10 flex flex-col items-center gap-5 md:-right-auto md:bottom-4 md:right-auto md:left-full md:ml-5">
-              <button
+            <div className="absolute bottom-10 right-3 flex flex-col items-center gap-5 md:-right-auto md:bottom-4 md:right-auto md:left-full md:ml-5">
+              <button 
                 onClick={() => toggleLike(active, lang)}
-                aria-label={liked ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'}
-                className={btn}
-              >
-                {liked ? <HeartIcon className="h-8 w-8 text-red-500" /> : <HeartIcon className="h-8 w-8" />}
+                aria-label={liked ? 'Remove favorite' : 'Add to favorites'}
+                className={btn}>
+               {liked ? <LikeSolid className="h-7 w-7" /> : <HandThumbUpIcon className="h-7 w-7" />}
               </button>
-              <button onClick={share} aria-label="Condividi" className={btn}>
-                <ShareIcon className="h-8 w-8" />
+              <button aria-label="Dislike" className={btn}>
+                <HandThumbDownIcon className="h-7 w-7" />
+              </button>
+              <button 
+                aria-label={liked ? 'Remove favorite' : 'Add to favorites'}
+                className={btn}>
+               <BookmarkIcon className="h-7 w-7" />
+              </button>
+              <button onClick={share} aria-label="Share" className={btn}>
+                <ShareIcon className="h-7 w-7" />
               </button>
             </div>
           )}
         </div>
-      </div>
 
       {loading && (
         <div
