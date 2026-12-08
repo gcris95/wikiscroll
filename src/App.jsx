@@ -2,7 +2,8 @@ import { useState } from 'react'
 import Feed from './components/Feed'
 import Favorites from './components/Favorites'
 import Topics from './components/Topics'
-import { useLikes } from './hooks/useLikes'
+import { useLikes, articleKey } from './hooks/useLikes'
+import { useDislikes } from './hooks/useDislikes'
 import { TOPICS } from './topics'
 import { HeartIcon, TagIcon } from '@heroicons/react/16/solid'
 
@@ -53,6 +54,21 @@ export default function App() {
   const [panelOpen, setPanelOpen] = useState(false)
   const [topicsOpen, setTopicsOpen] = useState(false)
   const {likes, isLiked, toggleLike, removeLike } = useLikes()
+  const { dislikes, isDisliked, toggleDislike, removeDislike } = useDislikes()
+
+  // Mettere un like toglie il dislike, e viceversa
+  const handleLike = (article, l) => {
+    if (isDisliked(article, l)) removeDislike(articleKey(article, l))
+    toggleLike(article, l)
+  }
+
+  const handleDislike = (article, l) => {
+    if (isLiked(article, l)) removeLike(articleKey(article, l))
+    toggleDislike(article, l)
+  }
+
+  // Solo i dislike della lingua attuale (gli id non valgono tra Wikipedia diverse)
+  const dislikesForLang = dislikes.filter((d) => d.lang === lang)
 
   // Es. "biology|chemistry|history": stringa vuota = nessun filtro
   const topicQuery =
@@ -120,8 +136,11 @@ export default function App() {
           mode={tab}
           topicQuery={topicQuery}
           likedTitles={tab === 'foryou' ? likedTitles : []}
+          dislikes={dislikesForLang}
           isLiked={isLiked}
-          toggleLike={toggleLike}
+          toggleLike={handleLike}
+          isDisliked={isDisliked}
+          toggleDislike={handleDislike}
         />
 
         {/* Spazio speculare a sinistra (dove stanno like e share): tiene il frame centrato */}

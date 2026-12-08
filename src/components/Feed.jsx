@@ -8,7 +8,17 @@ const btn =
   'flex h-12 w-12 items-center justify-center rounded-full text-2xl transition active:scale-90 ' +
   'bg-black/30 text-white backdrop-blur md:bg-white/10 md:hover:bg-white/20 cursor-pointer'
 
-export default function Feed({ lang, mode = 'foryou', topicQuery, likedTitles = [], isLiked, toggleLike }) {
+export default function Feed({
+  lang,
+  mode = 'foryou',
+  topicQuery,
+  likedTitles = [],
+  dislikes = [],
+  isLiked,
+  toggleLike,
+  isDisliked,
+  toggleDislike,
+}) {
   const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -18,6 +28,11 @@ export default function Feed({ lang, mode = 'foryou', topicQuery, likedTitles = 
   const sentinelRef = useRef(null)
   const doneRef = useRef(false)
   const likedRef = useRef(likedTitles)
+  const dislikedRef = useRef(dislikes)
+  useEffect(() => {
+    likedRef.current = likedTitles
+    dislikedRef.current = dislikes
+  })
 
   useEffect(() => {
     likedRef.current = likedTitles
@@ -28,10 +43,16 @@ export default function Feed({ lang, mode = 'foryou', topicQuery, likedTitles = 
     loadingRef.current = true
     setLoading(true)
 
-    const fresh =
-      mode === 'trending'
-        ? await fetchTrending(lang)
-        : await fetchRandomArticles(5, lang, topicQuery, likedRef.current)
+    const fresh = mode === 'trending'? (await fetchTrending(lang)).filter(
+        (a) => !dislikedRef.current.some((d) => d.pageid === a.pageid)
+      )
+      : await fetchRandomArticles(
+          5,
+          lang,
+          topicQuery,
+          likedRef.current,
+          dislikedRef.current
+        )
 
     if (mode === 'trending' && fresh.length > 0) doneRef.current = true
 
@@ -92,6 +113,13 @@ export default function Feed({ lang, mode = 'foryou', topicQuery, likedTitles = 
 
   const liked = active ? isLiked(active, lang) : false
 
+  const disliked = active ? isDisliked(active, lang) : false
+
+const dislike = () => {
+  if (!active) return
+  toggleDislike(active, lang) 
+}
+
   return (
     <>
         <div className="relative h-dvh w-full md:h-[92dvh] md:w-auto md:aspect-9/16">
@@ -120,8 +148,11 @@ export default function Feed({ lang, mode = 'foryou', topicQuery, likedTitles = 
                 className={btn}>
                {liked ? <LikeSolid className="h-7 w-7" /> : <HandThumbUpIcon className="h-7 w-7" />}
               </button>
-              <button aria-label="Dislike" className={btn}>
-                <HandThumbDownIcon className="h-7 w-7" />
+              <button 
+              onClick={dislike}
+              aria-label={disliked ? 'Remove dislike' : 'Add dislike'}
+              className={btn}>
+                {disliked ? <DislikeSolid className="h-7 w-7" /> : <HandThumbDownIcon className="h-7 w-7" />}
               </button>
               <button 
                 aria-label={liked ? 'Remove favorite' : 'Add to favorites'}

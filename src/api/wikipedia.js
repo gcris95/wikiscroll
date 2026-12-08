@@ -1,7 +1,8 @@
 // ---- Impostazioni della personalizzazione ----
 const PERSONAL_SHARE = 0.6 // quota del lotto basata sui like (0 = disattiva)
 const RECENT_LIKES = 10 // quanti dei like più recenti considerare
-const MAX_SEEDS = 3 // quanti like usare come "semi" per ogni richiesta
+const MAX_SEEDS = 6 // quanti like usare come "semi" per ogni richiesta
+const BLOCK_SIMILAR = 40 // quanti articoli simili nascondere per ogni dislike
 
 const shuffle = (arr) => {
   const a = [...arr]
@@ -20,6 +21,48 @@ const interleave = (a, b) => {
     if (i < b.length) out.push(b[i])
   }
   return out
+}
+
+// Memoria: titolo -> id degli articoli più simili (una richiesta per titolo)
+const similarCache = new Map()
+
+async function fetchSimilarIds(lang, title) {
+  const cacheKey = `${lang}:${title}`
+  if (similarCache.has(cacheKey)) return similarCache.get(cacheKey)
+
+  try {
+    const params = new URLSearchParams({
+      action: 'query',
+      format: 'json',
+      origin: '*',
+      list: 'search',
+      srsearch: `morelike:${title.replace(/\|/g, ' ')}`,
+      srnamespace: '0',
+      srlimit: String(BLOCK_SIMILAR),
+      srprop: '', // ci servono solo gli id
+    })
+    const res = await fetch(`https://${lang}.wikipedia.org/w/api.php?${params}`)
+    if (!res.ok) return []
+
+    const data = await res.json()
+    const ids = (data.query?.search ?? []).map((s) => s.pageid)
+    similarCache.set(cacheKey, ids)
+    return ids
+  } catch (e) {
+    console.error(e)
+    return [] // non lo salviamo: al prossimo giro riproviamo
+  }
+}
+
+// Insieme degli id da non mostrare: i dislike stessi + i loro "simili"
+async function buildBlocklist(lang, dislikes) {
+  const blocked = new Set(dislikes.map((d) => d.pageid))
+  const recent = dislikes.slice(-BLOCK_SIMILAR) // solo gli ultimi N dislike
+  const lists = await Promise.all(
+    recent.map((d) => fetchSimilarIds(lang, d.title))
+  )
+  lists.flat().forEach((id) => blocked.add(id))
+  return blocked
 }
 
 // Scarica un articolo casuale (senza filtri)
@@ -124,14 +167,17 @@ async function fetchGeneral(count, lang, topicQuery) {
 }
 
 // likedTitles: titoli dei like nella lingua attuale, dal più vecchio al più recente
+// dislikes: [{ pageid, title }] nella lingua attuale, dal più vecchio al più recente
 export async function fetchRandomArticles(
   count = 5,
   lang = 'it',
   topicQuery = '',
-  likedTitles = []
+  likedTitles = [],
+  dislikes = []
 ) {
   const likedSet = new Set(likedTitles)
-  const notLiked = (a) => !likedSet.has(a.title)
+  const blocked = await buildBlocklist(lang, dislikes)
+  const keep = (a) => !likedSet.has(a.title) && !blocked.has(a.pageid)
 
   const nPersonal = likedTitles.length ? Math.ceil(count * PERSONAL_SHARE) : 0
 
@@ -149,7 +195,7 @@ export async function fetchRandomArticles(
   const missing = nPersonal - personal.length
   const extra = missing > 0 ? await fetchGeneral(missing, lang, topicQuery) : []
 
-  return interleave(personal.filter(notLiked), [...general, ...extra].filter(notLiked))
+  return interleave(personal.filter(keep), [...general, ...extra].filter(keep))
 }
 
 // Articoli più letti di Wikipedia. I dati di oggi non sono pronti:
