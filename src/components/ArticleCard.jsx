@@ -1,5 +1,8 @@
+const formatViews = (n) =>
+  new Intl.NumberFormat('it', { notation: 'compact' }).format(n)
+
 export default function ArticleCard({ article }) {
-  const { title, description, extract, thumbnail, content_urls } = article
+  const { title, description, extract, thumbnail, content_urls, views, rank } = article
   const image = thumbnail?.source
   const url = content_urls?.desktop?.page
 
@@ -18,6 +21,11 @@ export default function ArticleCard({ article }) {
       <div className="absolute inset-0 bg-linear-to-t from-black via-black/60 to-black/10" />
 
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 p-5 pb-10 pr-20 md:pr-5">
+        {views && (
+          <span className="w-fit rounded-full bg-orange-500 px-3 py-1 text-xs font-bold">
+            #{rank} · {formatViews(views)} visualizzazioni
+          </span>
+        )}
         {description && (
           <span className="w-fit rounded-full bg-white/20 px-3 py-1 text-xs font-medium backdrop-blur">
             {description}

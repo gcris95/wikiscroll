@@ -70,3 +70,35 @@ export async function fetchRandomArticles(count = 5, lang = 'it', topicQuery = '
   )
   return results.filter((r) => r.status === 'fulfilled').map((r) => r.value)
 }
+
+export async function fetchTrending(lang = 'it') {
+  for (let daysAgo = 1; daysAgo <= 3; daysAgo++) {
+    const d = new Date(Date.now() - daysAgo * 86_400_000)
+    const y = d.getUTCFullYear()
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0')
+    const day = String(d.getUTCDate()).padStart(2, '0')
+
+    try {
+      const res = await fetch(
+        `https://${lang}.wikipedia.org/api/rest_v1/feed/featured/${y}/${m}/${day}`
+      )
+      if (!res.ok) continue
+
+      const data = await res.json()
+      const items = (data.mostread?.articles ?? [])
+        .filter(
+          (a) =>
+            a.type === 'standard' &&
+            a.pageid &&
+            a.extract &&
+            a.extract.length > 80
+        )
+        .map((a, i) => ({ ...a, rank: a.rank ?? i + 1 }))
+
+      if (items.length > 0) return items
+    } catch (e) {
+      console.error(e)
+    }
+  }
+  return []
+}

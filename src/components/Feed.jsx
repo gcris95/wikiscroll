@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ArticleCard from './ArticleCard'
-import { fetchRandomArticles } from '../api/wikipedia'
+import { fetchRandomArticles, fetchTrending } from '../api/wikipedia'
 import { HeartIcon, ShareIcon} from '@heroicons/react/16/solid'
 
 const btn =
   'flex h-12 w-12 items-center justify-center rounded-full text-2xl transition active:scale-90 ' +
   'bg-black/40 text-white backdrop-blur md:bg-white/10 md:hover:bg-white/20 cursor-pointer'
 
-export default function Feed({ lang, topicQuery, isLiked, toggleLike }) {
+export default function Feed({ lang, mode = 'foryou', topicQuery, isLiked, toggleLike }) {
   const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -15,13 +15,20 @@ export default function Feed({ lang, topicQuery, isLiked, toggleLike }) {
   const loadingRef = useRef(false)
   const rootRef = useRef(null)
   const sentinelRef = useRef(null)
+  const doneRef = useRef(false)
 
   const loadMore = useCallback(async () => {
-    if (loadingRef.current) return
+    if (loadingRef.current || doneRef.current) return
     loadingRef.current = true
     setLoading(true)
 
-    const fresh = await fetchRandomArticles(5, lang, topicQuery)
+    const fresh =
+      mode === 'trending'
+        ? await fetchTrending(lang)
+        : await fetchRandomArticles(5, lang, topicQuery)
+
+    // La classifica è una lista finita: dopo il primo caricamento riuscito basta
+    if (mode === 'trending' && fresh.length > 0) doneRef.current = true
 
     setArticles((prev) => {
       const seen = new Set(prev.map((a) => a.pageid))
@@ -30,7 +37,7 @@ export default function Feed({ lang, topicQuery, isLiked, toggleLike }) {
 
     loadingRef.current = false
     setLoading(false)
-  }, [lang, topicQuery])
+  }, [lang, mode, topicQuery])
 
   // Sentinella: carica altri articoli
   useEffect(() => {
