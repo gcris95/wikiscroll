@@ -7,7 +7,7 @@ const btn =
   'flex h-12 w-12 items-center justify-center rounded-full text-2xl transition active:scale-90 ' +
   'bg-black/40 text-white backdrop-blur md:bg-white/10 md:hover:bg-white/20 cursor-pointer'
 
-export default function Feed({ lang, isLiked, toggleLike }) {
+export default function Feed({ lang, topicQuery, isLiked, toggleLike }) {
   const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -21,7 +21,7 @@ export default function Feed({ lang, isLiked, toggleLike }) {
     loadingRef.current = true
     setLoading(true)
 
-    const fresh = await fetchRandomArticles(5, lang)
+    const fresh = await fetchRandomArticles(5, lang, topicQuery)
 
     setArticles((prev) => {
       const seen = new Set(prev.map((a) => a.pageid))
@@ -30,7 +30,7 @@ export default function Feed({ lang, isLiked, toggleLike }) {
 
     loadingRef.current = false
     setLoading(false)
-  }, [lang])
+  }, [lang, topicQuery])
 
   // Sentinella: carica altri articoli
   useEffect(() => {
@@ -137,7 +137,7 @@ export default function Feed({ lang, isLiked, toggleLike }) {
             onClick={loadMore}
             className="rounded-full bg-white px-5 py-2 font-semibold text-black"
           >
-            Riprova
+            Try Again
           </button>
         </div>
       )}
