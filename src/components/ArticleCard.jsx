@@ -2,7 +2,7 @@ const formatViews = (n) =>
   new Intl.NumberFormat('it', { notation: 'compact' }).format(n)
 
 export default function ArticleCard({ article }) {
-  const { title, description, extract, thumbnail, content_urls, views, rank, forYou } = article
+  const { title, description, extract, thumbnail, content_urls, views, rank} = article
   const image = thumbnail?.source
   const url = content_urls?.desktop?.page
 

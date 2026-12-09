@@ -3,9 +3,10 @@ import Feed from './components/Feed'
 import Favorites from './components/Favorites'
 import Topics from './components/Topics'
 import { useLikes, articleKey } from './hooks/useLikes'
+import { useBookmarks } from './hooks/useBookmarks'
 import { useDislikes } from './hooks/useDislikes'
 import { TOPICS } from './topics'
-import { HeartIcon, TagIcon } from '@heroicons/react/16/solid'
+import { BookmarkIcon, TagIcon } from '@heroicons/react/16/solid'
 
 const LANGS = {
   it: '🇮🇹',
@@ -54,7 +55,8 @@ export default function App() {
   const [panelOpen, setPanelOpen] = useState(false)
   const [topicsOpen, setTopicsOpen] = useState(false)
   const {likes, isLiked, toggleLike, removeLike } = useLikes()
-  const { dislikes, isDisliked, toggleDislike, removeDislike } = useDislikes()
+  const {dislikes, isDisliked, toggleDislike, removeDislike } = useDislikes()
+  const {bookmarks, isBookmarked, toggleBookmark, removeBookmark } = useBookmarks()
 
   // Mettere un like toglie il dislike, e viceversa
   const handleLike = (article, l) => {
@@ -111,17 +113,17 @@ export default function App() {
         <div className="fixed left-3 top-3 z-20 flex flex-col gap-4 md:static md:w-20 md:shrink-0 md:items-end md:pr-5 md:pt-4">
           <button
             onClick={() => setPanelOpen(true)}
-            aria-label="Apri i preferiti"
+            aria-label="Open bookmarks"
             className={railBtn}
           >
-            <HeartIcon className="h-7 w-7 text-red-600" />
-            {likes.length > 0 && <span className={badge}>{likes.length}</span>}
+            <BookmarkIcon className="h-7 w-7 text-yellow-600" />
+            {bookmarks.length > 0 && <span className={badge}>{bookmarks.length}</span>}
           </button>
 
           
           <button
             onClick={() => setTopicsOpen(true)}
-            aria-label="Scegli gli argomenti"
+            aria-label="Choose topics"
             className={railBtn}
           >
             <TagIcon className="h-7 w-7 text-yellow-600" />
@@ -141,6 +143,8 @@ export default function App() {
           toggleLike={handleLike}
           isDisliked={isDisliked}
           toggleDislike={handleDislike}
+          isBookmarked={isBookmarked}
+          toggleBookmark={toggleBookmark}
         />
 
         {/* Spazio speculare a sinistra (dove stanno like e share): tiene il frame centrato */}
@@ -180,8 +184,8 @@ export default function App() {
     <Favorites
       open={panelOpen}
       onClose={() => setPanelOpen(false)}
-      likes={likes}
-      onRemove={removeLike}
+      bookmarks={bookmarks}
+      onRemove={removeBookmark}
     />
 
     <Topics

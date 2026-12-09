@@ -18,6 +18,8 @@ export default function Feed({
   toggleLike,
   isDisliked,
   toggleDislike,
+  isBookmarked,
+  toggleBookmark
 }) {
   const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(false)
@@ -115,10 +117,12 @@ export default function Feed({
 
   const disliked = active ? isDisliked(active, lang) : false
 
-const dislike = () => {
-  if (!active) return
-  toggleDislike(active, lang) 
-}
+  const bookmarked = active ? isBookmarked(active, lang) : false
+
+  const dislike = () => {
+    if (!active) return
+    toggleDislike(active, lang) 
+  }
 
   return (
     <>
@@ -148,17 +152,21 @@ const dislike = () => {
                 className={btn}>
                {liked ? <LikeSolid className="h-7 w-7" /> : <HandThumbUpIcon className="h-7 w-7" />}
               </button>
+
               <button 
               onClick={dislike}
               aria-label={disliked ? 'Remove dislike' : 'Add dislike'}
               className={btn}>
                 {disliked ? <DislikeSolid className="h-7 w-7" /> : <HandThumbDownIcon className="h-7 w-7" />}
               </button>
+
               <button 
-                aria-label={liked ? 'Remove favorite' : 'Add to favorites'}
+                onClick={() => toggleBookmark(active, lang)}
+                aria-label={bookmarked ? 'Remove bookmark' : 'Add bookmark'}
                 className={btn}>
-               <BookmarkIcon className="h-7 w-7" />
+               {bookmarked ? <MarkSolid className="h-7 w-7 text-blue-500" /> : <BookmarkIcon className="h-7 w-7" />}
               </button>
+
               <button onClick={share} aria-label="Share" className={btn}>
                 <ShareIcon className="h-7 w-7" />
               </button>

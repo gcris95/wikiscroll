@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { XMarkIcon } from '@heroicons/react/16/solid'
 
-export default function Favorites({ open, onClose, likes, onRemove }) {
+export default function Favorites({ open, onClose, bookmarks, onRemove }) {
   useEffect(() => {
     if (!open) return
     const onKey = (e) => {
@@ -11,7 +11,7 @@ export default function Favorites({ open, onClose, likes, onRemove }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  const items = [...likes].reverse()
+  const items = [...bookmarks ].reverse()
 
   return (
     <>
@@ -29,7 +29,7 @@ export default function Favorites({ open, onClose, likes, onRemove }) {
         }`}
       >
         <header className="flex items-center justify-between border-b border-white/10 p-4">
-          <h2 className="text-lg font-bold">Likes ({likes.length})</h2>
+          <h2 className="text-lg font-bold">Favorites ({bookmarks.length})</h2>
           <button
             onClick={onClose}
             aria-label="Chiudi"
