@@ -45,16 +45,17 @@ export default function Feed({
     loadingRef.current = true
     setLoading(true)
 
-    const fresh = mode === 'trending'? (await fetchTrending(lang)).filter(
-        (a) => !dislikedRef.current.some((d) => d.pageid === a.pageid)
+    const fresh = mode === 'trending'
+        ? (await fetchTrending(lang))
+            .filter((a) => !dislikedRef.current.some((d) => d.pageid === a.pageid))
+            .map((a, i) => ({ ...a, rank: i + 1 }))
+        : await fetchRandomArticles(
+            5,
+            lang,
+            topicQuery,
+            likedRef.current,
+            dislikedRef.current
       )
-      : await fetchRandomArticles(
-          5,
-          lang,
-          topicQuery,
-          likedRef.current,
-          dislikedRef.current
-        )
 
     if (mode === 'trending' && fresh.length > 0) doneRef.current = true
 
@@ -174,11 +175,9 @@ export default function Feed({
           )}
         </div>
 
-      {loading && (
+      {loading && articles.length === 0 && (
         <div
-          className={`pointer-events-none fixed inset-0 flex items-center justify-center text-white ${
-            articles.length === 0 ? 'bg-black' : ''
-          }`}
+          className="pointer-events-none fixed inset-0 flex items-center justify-center text-white"
         >
           <p className="animate-pulse rounded-full bg-black/60 px-4 py-2 text-sm">
             Loading...

@@ -215,14 +215,11 @@ export async function fetchTrending(lang = 'it') {
 
       const data = await res.json()
       const items = (data.mostread?.articles ?? [])
-        .filter(
-          (a) =>
-            a.type === 'standard' &&
-            a.pageid &&
-            a.extract &&
-            a.extract.length > 80
-        )
-        .map((a, i) => ({ ...a, rank: a.rank ?? i + 1 }))
+        // scartiamo pagina principale, pagine speciali o disambigue
+        .filter((a) => a.type === 'standard' && a.pageid && a.extract)
+        // Ordine originale per visualizzazioni, poi numerazione consecutiva
+        .sort((a, b) => b.views - a.views)
+        .map((a, i) => ({ ...a, rank: i + 1 }))
 
       if (items.length > 0) return items
     } catch (e) {
