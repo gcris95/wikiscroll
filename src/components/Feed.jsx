@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ArticleCard from './ArticleCard'
-import { fetchRandomArticles, fetchTrending } from '../api/wikipedia'
+import { fetchRandomArticles, fetchTrending, fetchDidYouKnow } from '../api/wikipedia'
 import { HandThumbUpIcon, HandThumbDownIcon, BookmarkIcon, ShareIcon} from '@heroicons/react/24/outline'
 import { HandThumbUpIcon as LikeSolid, HandThumbDownIcon as DislikeSolid, BookmarkIcon as MarkSolid} from '@heroicons/react/24/solid' 
 
@@ -45,17 +45,25 @@ export default function Feed({
     loadingRef.current = true
     setLoading(true)
 
-    const fresh = mode === 'trending'
-        ? (await fetchTrending(lang))
-            .filter((a) => !dislikedRef.current.some((d) => d.pageid === a.pageid))
-            .map((a, i) => ({ ...a, rank: i + 1 }))
-        : await fetchRandomArticles(
-            5,
-            lang,
-            topicQuery,
-            likedRef.current,
-            dislikedRef.current
-      )
+    const notDisliked = (a) =>
+    !dislikedRef.current.some((d) => d.pageid === a.pageid)
+
+    let fresh
+      if (mode === 'trending') {
+        fresh = (await fetchTrending(lang))
+          .filter(notDisliked)
+          .map((a, i) => ({ ...a, rank: i + 1 }))
+      } else if (mode === 'dyk') {
+        fresh = (await fetchDidYouKnow(5)).filter(notDisliked)
+      } else {
+        fresh = await fetchRandomArticles(
+          5,
+          lang,
+          topicQuery,
+          likedRef.current,
+          dislikedRef.current
+        )
+      }
 
     if (mode === 'trending' && fresh.length > 0) doneRef.current = true
 
@@ -127,7 +135,7 @@ export default function Feed({
 
   return (
     <>
-        <div className="relative h-dvh w-full md:h-[92dvh] md:w-auto md:aspect-9/16">
+        <div className="relative h-full w-full">
           <main
             ref={rootRef}
             className="no-scrollbar h-full w-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [overflow-anchor:none] md:rounded-2xl"

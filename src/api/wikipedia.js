@@ -228,3 +228,229 @@ export async function fetchTrending(lang = 'it') {
   }
   return []
 }
+
+// ---- Lo sapevi che (Wikipedia italiana) ----
+const DYK_CATEGORY = 'Categoria:Voci pubblicate nella rubrica Lo sapevi che'
+const DYK_CACHE_KEY = 'wikiscroll:dyk-titles'
+const DYK_TTL = 30 * 86_400_000 // l'elenco si aggiorna una volta ogni 30 giorni
+
+// Scarica i titoli di tutte le voci pubblicate nella rubrica (con cache)
+async function loadDykTitles() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(DYK_CACHE_KEY))
+    if (cached && Date.now() - cached.t < DYK_TTL && cached.titles?.length) {
+      return cached.titles
+    }
+  } catch {
+    /* cache assente o rovinata: si riscarica */
+  }
+
+  const titles = new Set()
+  let cont = {}
+
+  for (let i = 0; i < 30; i++) {
+    // limite di sicurezza: al massimo 30 richieste da 500 titoli
+    const params = new URLSearchParams({
+      action: 'query',
+      format: 'json',
+      origin: '*',
+      list: 'categorymembers',
+      cmtitle: DYK_CATEGORY,
+      cmnamespace: '0|1', // voci e pagine di discussione
+      cmlimit: '500',
+      ...cont,
+    })
+
+    const res = await fetch(`https://it.wikipedia.org/w/api.php?${params}`)
+    if (!res.ok) throw new Error(`Errore Wikipedia: ${res.status}`)
+
+    const data = await res.json()
+    if (data.error) throw new Error(data.error.info)
+
+    for (const m of data.query?.categorymembers ?? []) {
+      // se la categoria contiene le pagine di discussione, togliamo "Discussione:"
+      titles.add(m.ns === 1 ? m.title.replace(/^[^:]+:/, '') : m.title)
+    }
+
+    if (!data.continue) break
+    cont = data.continue
+  }
+
+  if (titles.size === 0) throw new Error('Categoria vuota o non trovata')
+
+  const list = [...titles]
+  try {
+    localStorage.setItem(DYK_CACHE_KEY, JSON.stringify({ t: Date.now(), titles: list }))
+  } catch {
+    /* storage pieno o bloccato: ignoriamo */
+  }
+  return list
+}
+
+let currentBlurbs = null // promessa con la mappa titolo -> testo
+const SLOTS = 31
+
+const titleFromHref = (href) => {
+  try {
+    const url = new URL(href, 'https://it.wikipedia.org')
+    if (!url.pathname.startsWith('/wiki/')) return null
+    return decodeURIComponent(url.pathname.slice(6)).replace(/_/g, ' ')
+  } catch {
+    return null
+  }
+}
+
+// Rende i 31 modelli "Pagina principale/Sapevi/N" in una sola richiesta
+// e ne ricava, per ciascuno, il titolo della voce e il testo.
+async function fetchCurrentBlurbs() {
+  const map = new Map()
+  try {
+    // Un blocco per modello: così sappiamo dove finisce uno e inizia l'altro
+    const wikitext = Array.from(
+      { length: SLOTS },
+      (_, i) =>
+        `<div data-slot="${i + 1}">\n{{Pagina principale/Sapevi/${i + 1}}}\n</div>`
+    ).join('\n')
+
+    const params = new URLSearchParams({
+      action: 'parse',
+      contentmodel: 'wikitext',
+      text: wikitext,
+      prop: 'text',
+      format: 'json',
+      formatversion: '2',
+      disablelimitreport: '1',
+      origin: '*',
+    })
+
+    const res = await fetch(`https://it.wikipedia.org/w/api.php?${params}`)
+    if (!res.ok) return map
+
+    const data = await res.json()
+    const doc = new DOMParser().parseFromString(data.parse?.text ?? '', 'text/html')
+
+    let firstFailure = null
+
+    for (const slot of doc.querySelectorAll('[data-slot]')) {
+      // Via immagini, didascalie, note e stili: resta solo il testo
+      slot
+        .querySelectorAll(
+          'img, figure, figcaption, .thumb, .thumbcaption, sup.reference, style, script'
+        )
+        .forEach((n) => n.remove())
+
+      // La voce: il link "Leggi la voce", altrimenti il primo link in grassetto
+      const links = [...slot.querySelectorAll('a')]
+      const link =
+        links.find((a) => /^Leggi la voce/i.test(a.textContent.trim())) ??
+        slot.querySelector('b a, strong a')
+      const title = link ? titleFromHref(link.getAttribute('href')) : null
+
+      // Il testo: tutto fino a "Leggi la voce · Proponi un'altra voce"
+      let text = slot.textContent.replace(/\s+/g, ' ').trim()
+      const cut = text.search(/Leggi la voce/i)
+      if (cut > 0) text = text.slice(0, cut).trim()
+
+      if (title && text.length > 40) map.set(title, text)
+      else firstFailure ??= slot.innerHTML.slice(0, 800)
+    }
+    if (map.size < SLOTS && firstFailure) {
+      console.warn('did you know: unrecognizable block:', firstFailure)
+    }
+  } catch (e) {
+    console.error(e)
+  }
+  return map
+}
+
+// Una sola richiesta per sessione
+const getCurrentBlurbs = () => (currentBlurbs ??= fetchCurrentBlurbs())
+
+// Coda mescolata: ogni titolo esce una volta, poi si rimescola.
+// Le voci in rotazione sono sempre incluse, anche se mancassero dalla categoria.
+let dykQueue = []
+
+async function nextDykTitles(n) {
+  if (dykQueue.length < n) {
+    const [all, current] = await Promise.all([
+      loadDykTitles().catch((e) => {
+        console.error(e)
+        return []
+      }),
+      getCurrentBlurbs(),
+    ])
+    const pool = new Set([...all, ...current.keys()])
+    dykQueue = [...dykQueue, ...shuffle([...pool])]
+  }
+  return dykQueue.splice(0, n)
+}
+
+// Dettagli di più articoli a partire dai titoli, in una sola richiesta.
+// Se esiste il testo originale della curiosità, sostituisce l'estratto.
+async function fetchByTitles(titles, blurbs = new Map()) {
+  if (titles.length === 0) return []
+
+  const params = new URLSearchParams({
+    action: 'query',
+    format: 'json',
+    origin: '*',
+    titles: titles.join('|'),
+    redirects: '1', // segue gli spostamenti di pagina
+    prop: 'extracts|pageimages|description|info',
+    exintro: '1',
+    explaintext: '1',
+    exchars: '600',
+    exlimit: 'max',
+    piprop: 'thumbnail',
+    pithumbsize: '800',
+    pilimit: 'max',
+    inprop: 'url',
+  })
+
+  const res = await fetch(`https://it.wikipedia.org/w/api.php?${params}`)
+  if (!res.ok) throw new Error(`Errore Wikipedia: ${res.status}`)
+
+  const data = await res.json()
+  if (data.error) throw new Error(data.error.info)
+
+  // titolo finale -> titolo richiesto (normalizzazioni e redirect)
+  const origin = new Map()
+  for (const r of [
+    ...(data.query?.normalized ?? []),
+    ...(data.query?.redirects ?? []),
+  ]) {
+    origin.set(r.to, r.from)
+  }
+  const blurbFor = (t) =>
+    blurbs.get(t) ?? blurbs.get(origin.get(t)) ?? blurbs.get(origin.get(origin.get(t)))
+
+  return Object.values(data.query?.pages ?? {})
+    .filter((p) => p.pageid && p.extract && p.extract.length > 80) // scarta pagine inesistenti
+    .map((p) => {
+      const blurb = blurbFor(p.title)
+      return {
+        pageid: p.pageid,
+        title: p.title,
+        description: p.description,
+        extract: blurb ?? p.extract,
+        thumbnail: p.thumbnail ? { source: p.thumbnail.source } : undefined,
+        content_urls: { desktop: { page: p.fullurl } },
+        dyk: blurb ? 'current' : 'archive', // per il badge nella card
+      }
+    })
+}
+
+export async function fetchDidYouKnow(count = 5) {
+  try {
+    const blurbs = await getCurrentBlurbs()
+    // Qualche titolo può non esistere più: riproviamo con altri
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const titles = await nextDykTitles(count)
+      const items = await fetchByTitles(titles, blurbs)
+      if (items.length > 0) return items
+    }
+  } catch (e) {
+    console.error(e)
+  }
+  return []
+}
