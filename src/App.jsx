@@ -144,7 +144,7 @@ export default function App() {
               aria-label="Open bookmarks"
               className={railBtn}
             >
-              <BookmarkIcon className="h-7 w-7 text-yellow-600" />
+              <BookmarkIcon className="h-7 w-7 text-blue-300" />
               {bookmarks.length > 0 && <span className={badge}>{bookmarks.length}</span>}
             </button>
 
@@ -155,14 +155,14 @@ export default function App() {
                 aria-label="Choose topics"
                 className={railBtn}
               >
-                <TagIcon className="h-7 w-7 text-yellow-600" />
+                <TagIcon className="h-7 w-7 text-yellow-500" />
                 {topics.length > 0 && <span className={badge}>{topics.length}</span>}
               </button>
             )}
           </div>
 
           {/* Cornice: ha le dimensioni del frame, i feed vi stanno sovrapposti */}
-          <div className="relative h-dvh w-full md:h-[92dvh] md:w-auto md:aspect-[9/16]">
+          <div className="relative h-dvh w-full md:h-[92dvh] md:w-auto md:aspect-9/16">
             {/* Discover: si azzera solo se cambiano lingua o argomenti */}
             <div className={pane('discover')} inert={tab !== 'discover'}>
               <Feed
